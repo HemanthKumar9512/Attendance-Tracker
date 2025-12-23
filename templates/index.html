@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Attendance System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding-top: 50px;
+        }
+        .login-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            margin: 0 auto;
+            max-width: 400px;
+        }
+        .dashboard {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            margin: 20px auto;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 10px;
+            text-align: center;
+        }
+        .nav-tabs {
+            border-bottom: 2px solid #dee2e6;
+        }
+        .nav-tabs .nav-link.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        #logoutBtn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen (Initially visible) -->
+    <div id="loginScreen">
+        <div class="container">
+            <div class="login-card">
+                <h2 class="text-center mb-4">🌍 Global Attendance System</h2>
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input type="text" id="username" class="form-control" value="admin">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="password" class="form-control" value="admin123">
+                </div>
+                <button onclick="login()" class="btn btn-primary w-100">Login</button>
+                <div id="loginMessage" class="mt-3 text-center"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard (Initially hidden) -->
+    <div id="dashboard" style="display: none;">
+        <button id="logoutBtn" onclick="logout()" class="btn btn-danger">Logout</button>
+        
+        <div class="container">
+            <h1 class="text-center text-white mb-4">📊 Global Attendance Dashboard</h1>
+            
+            <div class="dashboard">
+                <!-- Navigation Tabs -->
+                <ul class="nav nav-tabs" id="myTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="dashboard-tab" data-bs-toggle="tab" data-bs-target="#dashboard-content">Dashboard</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="students-tab" data-bs-toggle="tab" data-bs-target="#students-content">Students</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance-content">Attendance</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="face-tab" data-bs-toggle="tab" data-bs-target="#face-content">Face Recognition</button>
+                    </li>
+                </ul>
+
+                <!-- Tab Content -->
+                <div class="tab-content mt-4" id="myTabContent">
+                    
+                    <!-- Dashboard Tab -->
+                    <div class="tab-pane fade show active" id="dashboard-content">
+                        <div class="row" id="statistics">
+                            <!-- Statistics will load here -->
+                        </div>
+                        <div class="mt-4">
+                            <h4>Today's Attendance</h4>
+                            <table class="table" id="todayAttendance">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Student ID</th>
+                                        <th>Name</th>
+                                        <th>Status</th>
+                                        <th>Method</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Attendance data will load here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Students Tab -->
+                    <div class="tab-pane fade" id="students-content">
+                        <div class="mb-3">
+                            <button onclick="showAddStudentModal()" class="btn btn-success">Add New Student</button>
+                        </div>
+                        <table class="table" id="studentsTable">
+                            <thead>
+                                <tr>
+                                    <th>Student ID</th>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Course</th>
+                                    <th>Department</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Students will load here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Attendance Tab -->
+                    <div class="tab-pane fade" id="attendance-content">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h4>Mark Attendance</h4>
+                                <div class="mb-3">
+                                    <label>Student ID</label>
+                                    <input type="text" id="attendanceStudentId" class="form-control" placeholder="Enter Student ID">
+                                </div>
+                                <div class="mb-3">
+                                    <label>Status</label>
+                                    <select id="attendanceStatus" class="form-control">
+                                        <option value="Present">Present</option>
+                                        <option value="Absent">Absent</option>
+                                        <option value="Late">Late</option>
+                                    </select>
+                                </div>
+                                <button onclick="markAttendance()" class="btn btn-primary">Mark Attendance</button>
+                                <div id="attendanceMessage" class="mt-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Face Recognition Tab -->
+                    <div class="tab-pane fade" id="face-content">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h4>Register Face</h4>
+                                <div class="mb-3">
+                                    <label>Student ID</label>
+                                    <input type="text" id="faceStudentId" class="form-control">
+                                </div>
+                                <button onclick="startFaceRegistration()" class="btn btn-primary">Start Camera Registration</button>
+                            </div>
+                            <div class="col-md-6">
+                                <h4>Scan Faces</h4>
+                                <button onclick="startFaceScan()" class="btn btn-success">Start Face Scanner</button>
+                                <div class="mt-3">
+                                    <h5>Status:</h5>
+                                    <div id="faceStatus" class="border p-3" style="height: 200px; overflow-y: auto;">
+                                        Ready for face recognition...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Student Modal -->
+    <div class="modal fade" id="addStudentModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Student</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label>Student ID *</label>
+                        <input type="text" id="newStudentId" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Full Name *</label>
+                        <input type="text" id="newStudentName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Email</label>
+                        <input type="email" id="newStudentEmail" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Phone</label>
+                        <input type="tel" id="newStudentPhone" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Course</label>
+                        <input type="text" id="newStudentCourse" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Department</label>
+                        <input type="text" id="newStudentDept" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button onclick="addStudent()" class="btn btn-primary">Add Student</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentUser = null;
+
+        // Login function
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username, password})
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                currentUser = data.user;
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                loadDashboard();
+            } else {
+                document.getElementById('loginMessage').innerHTML = 
+                    `<div class="alert alert-danger">${data.message}</div>`;
+            }
+        }
+
+        // Logout function
+        async function logout() {
+            await fetch('/api/logout', {method: 'POST'});
+            currentUser = null;
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('loginScreen').style.display = 'block';
+        }
+
+        // Load dashboard data
+        async function loadDashboard() {
+            // Load statistics
+            const statsRes = await fetch('/api/statistics');
+            const statsData = await statsRes.json();
+            
+            if (statsData.success) {
+                const stats = statsData.statistics;
+                document.getElementById('statistics').innerHTML = `
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <h3>${stats.total_students}</h3>
+                            <p>Total Students</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <h3>${stats.present_today}</h3>
+                            <p>Present Today</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <h3>${stats.absent_today}</h3>
+                            <p>Absent Today</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <h3>${stats.attendance_rate}%</h3>
+                            <p>Attendance Rate</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Load today's attendance
+            const attendRes = await fetch('/api/attendance/today');
+            const attendData = await attendRes.json();
+            
+            if (attendData.success) {
+                let tableRows = '';
+                attendData.attendance.forEach(record => {
+                    tableRows += `
+                        <tr>
+                            <td>${record.time}</td>
+                            <td>${record.student_id}</td>
+                            <td>${record.name}</td>
+                            <td>${record.status}</td>
+                            <td>${record.check_type}</td>
+                        </tr>
+                    `;
+                });
+                document.querySelector('#todayAttendance tbody').innerHTML = tableRows;
+            }
+
+            // Load students
+            await loadStudents();
+        }
+
+        // Load students
+        async function loadStudents() {
+            const response = await fetch('/api/students');
+            const data = await response.json();
+            
+            if (data.success) {
+                let tableRows = '';
+                data.students.forEach(student => {
+                    tableRows += `
+                        <tr>
+                            <td>${student.student_id}</td>
+                            <td>${student.name}</td>
+                            <td>${student.email || ''}</td>
+                            <td>${student.course || ''}</td>
+                            <td>${student.department || ''}</td>
+                            <td>
+                                <button onclick="markStudentAttendance('${student.student_id}')" class="btn btn-sm btn-primary">Mark</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                document.querySelector('#studentsTable tbody').innerHTML = tableRows;
+            }
+        }
+
+        // Show add student modal
+        function showAddStudentModal() {
+            const modal = new bootstrap.Modal(document.getElementById('addStudentModal'));
+            modal.show();
+        }
+
+        // Add new student
+        async function addStudent() {
+            const studentData = {
+                student_id: document.getElementById('newStudentId').value,
+                name: document.getElementById('newStudentName').value,
+                email: document.getElementById('newStudentEmail').value,
+                phone: document.getElementById('newStudentPhone').value,
+                course: document.getElementById('newStudentCourse').value,
+                year: document.getElementById('newStudentYear')?.value || '',
+                department: document.getElementById('newStudentDept').value
+            };
+
+            const response = await fetch('/api/students', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(studentData)
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                alert('Student added successfully!');
+                bootstrap.Modal.getInstance(document.getElementById('addStudentModal')).hide();
+                loadStudents();
+                loadDashboard(); // Refresh stats
+            } else {
+                alert('Error: ' + data.message);
+            }
+        }
+
+        // Mark attendance
+        async function markAttendance() {
+            const studentId = document.getElementById('attendanceStudentId').value;
+            const status = document.getElementById('attendanceStatus').value;
+            
+            if (!studentId) {
+                document.getElementById('attendanceMessage').innerHTML = 
+                    '<div class="alert alert-warning">Enter Student ID</div>';
+                return;
+            }
+
+            const response = await fetch('/api/attendance', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    student_id: studentId,
+                    status: status,
+                    check_type: 'Manual'
+                })
+            });
+
+            const data = await response.json();
+            
+            if (data.success) {
+                document.getElementById('attendanceMessage').innerHTML = 
+                    '<div class="alert alert-success">Attendance marked successfully!</div>';
+                document.getElementById('attendanceStudentId').value = '';
+                loadDashboard(); // Refresh dashboard
+            } else {
+                document.getElementById('attendanceMessage').innerHTML = 
+                    `<div class="alert alert-danger">${data.message}</div>`;
+            }
+        }
+
+        // Mark attendance for specific student
+        function markStudentAttendance(studentId) {
+            document.getElementById('attendanceStudentId').value = studentId;
+            document.getElementById('attendanceStatus').value = 'Present';
+            
+            // Switch to attendance tab
+            const attendanceTab = new bootstrap.Tab(document.getElementById('attendance-tab'));
+            attendanceTab.show();
+        }
+
+        // Face recognition functions (placeholders)
+        function startFaceRegistration() {
+            const studentId = document.getElementById('faceStudentId').value;
+            if (!studentId) {
+                alert('Enter Student ID first');
+                return;
+            }
+            
+            document.getElementById('faceStatus').innerHTML += 
+                `<br>📸 Starting face registration for ${studentId}...`;
+            // In real app, this would access webcam
+        }
+
+        function startFaceScan() {
+            document.getElementById('faceStatus').innerHTML += 
+                '<br>👁️ Starting face scanner... (Webcam access required)';
+            // In real app, this would access webcam for recognition
+        }
+
+        // Auto-refresh dashboard every 30 seconds
+        setInterval(() => {
+            if (currentUser) {
+                loadDashboard();
+            }
+        }, 30000);
+    </script>
+</body>
+</html>
