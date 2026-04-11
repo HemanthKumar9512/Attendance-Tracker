@@ -1,3 +1,2 @@
-# Basic requirements only
-sqlite3
-datetime
+streamlit
+pandas
