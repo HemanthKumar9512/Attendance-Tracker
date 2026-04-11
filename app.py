@@ -1,7 +1,5 @@
 import streamlit as st
 import pandas as pd
-import sqlite3
-import datetime
 
 st.set_page_config(page_title="Attendance System", layout="wide")
 st.title("📊 Global Attendance System")
