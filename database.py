@@ -7,6 +7,7 @@ import datetime
 import csv
 import json
 import os
+import hashlib
 
 class AttendanceDatabase:
     def __init__(self, db_name="attendance.db"):
@@ -15,26 +16,30 @@ class AttendanceDatabase:
         self.conn = None
         self.init_database()
         self.create_backup_dir()
-    
+
     def create_backup_dir(self):
         """Create backup directory if it doesn't exist"""
         os.makedirs('backups', exist_ok=True)
-    
+
     def connect(self):
         """Create database connection"""
         self.conn = sqlite3.connect(self.db_name)
         self.conn.row_factory = sqlite3.Row  # Return rows as dictionaries
         return self.conn.cursor()
-    
+
     def commit_close(self, cursor):
         """Commit changes and close connection"""
         self.conn.commit()
         self.conn.close()
-    
+
+    def hash_password(self, password: str) -> str:
+        """Hash a password for secure storage"""
+        return hashlib.sha256(password.encode('utf-8')).hexdigest()
+
     def init_database(self):
         """Create database tables if they don't exist"""
         cursor = self.connect()
-        
+
         # Create students table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS students (
@@ -51,7 +56,7 @@ class AttendanceDatabase:
                 photo_path TEXT
             )
         ''')
-        
+
         # Create attendance table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS attendance (
@@ -67,7 +72,20 @@ class AttendanceDatabase:
                 UNIQUE(student_id, date)
             )
         ''')
-        
+
+        # Create users table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('teacher', 'student')),
+                student_id TEXT,
+                face_image_path TEXT,
+                registration_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_id) REFERENCES students(student_id)
+            )
+        ''')
+
         # Create courses table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS courses (
@@ -78,7 +96,7 @@ class AttendanceDatabase:
                 instructor TEXT
             )
         ''')
-        
+
         # Create settings table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS settings (
@@ -86,7 +104,7 @@ class AttendanceDatabase:
                 value TEXT
             )
         ''')
-        
+
         # Insert default settings
         default_settings = [
             ('attendance_threshold', '70'),
@@ -95,16 +113,94 @@ class AttendanceDatabase:
             ('theme', 'light'),
             ('language', 'en')
         ]
-        
+
         for key, value in default_settings:
             cursor.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
                 (key, value)
             )
-        
+
         self.commit_close(cursor)
         print("✅ Database initialized successfully")
-    
+
+    def add_user(self, username, password, role, student_id=None, face_image_path=None):
+        """Create a teacher or student user account"""
+        cursor = self.connect()
+        try:
+            cursor.execute('''
+                INSERT INTO users (username, password_hash, role, student_id, face_image_path)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (
+                username,
+                self.hash_password(password),
+                role,
+                student_id,
+                face_image_path,
+            ))
+            self.commit_close(cursor)
+            return True, "User account created successfully"
+        except sqlite3.IntegrityError as e:
+            self.conn.close()
+            if 'UNIQUE' in str(e).upper():
+                return False, f"Username or student ID already exists"
+            return False, f"Error: {str(e)}"
+        except Exception as e:
+            self.conn.close()
+            return False, f"Error: {str(e)}"
+
+    def authenticate_user(self, username, password):
+        """Authenticate a user by username and password"""
+        cursor = self.connect()
+        password_hash = self.hash_password(password)
+        cursor.execute(
+            "SELECT * FROM users WHERE username=? AND password_hash=?",
+            (username, password_hash),
+        )
+        row = cursor.fetchone()
+        self.conn.close()
+        return dict(row) if row else None
+
+    def get_user(self, username):
+        """Get a user account by username"""
+        cursor = self.connect()
+        cursor.execute("SELECT * FROM users WHERE username=?", (username,))
+        row = cursor.fetchone()
+        self.conn.close()
+        return dict(row) if row else None
+
+    def get_user_by_student_id(self, student_id):
+        """Get a student user account by student ID"""
+        cursor = self.connect()
+        cursor.execute("SELECT * FROM users WHERE student_id=?", (student_id,))
+        row = cursor.fetchone()
+        self.conn.close()
+        return dict(row) if row else None
+
+    def get_all_users(self):
+        """Get all users from the database"""
+        cursor = self.connect()
+        cursor.execute("SELECT username, role, student_id, face_image_path FROM users ORDER BY username")
+        users = [dict(row) for row in cursor.fetchall()]
+        self.conn.close()
+        return users
+
+    def delete_user(self, username=None, student_id=None):
+        """Delete a user account by username or student ID"""
+        cursor = self.connect()
+        try:
+            if username is not None:
+                cursor.execute("DELETE FROM users WHERE username=?", (username,))
+            elif student_id is not None:
+                cursor.execute("DELETE FROM users WHERE student_id=?", (student_id,))
+            else:
+                self.conn.close()
+                return False, "Username or student ID is required to delete a user"
+            self.commit_close(cursor)
+            return True, "User deleted successfully"
+        except Exception as e:
+            self.conn.close()
+            return False, f"Error: {str(e)}"
+
     def add_student(self, data):
         """Add a new student to the database"""
         cursor = self.connect()
@@ -127,7 +223,7 @@ class AttendanceDatabase:
         except Exception as e:
             self.conn.close()
             return False, f"Error: {str(e)}"
-    
+
     def get_all_students(self, limit=None):
         """Get all students from database"""
         cursor = self.connect()
@@ -135,8 +231,7 @@ class AttendanceDatabase:
         if limit:
             query += f" LIMIT {limit}"
         cursor.execute(query)
-    
-        # Convert to list of dictionaries
+
         columns = [description[0] for description in cursor.description]
         students = []
         for row in cursor.fetchall():
@@ -144,10 +239,10 @@ class AttendanceDatabase:
             for i, column in enumerate(columns):
                 student_dict[column] = row[i]
             students.append(student_dict)
-    
+
         self.conn.close()
         return students
-    
+
     def search_students(self, search_term):
         """Search students by name, ID, or course"""
         cursor = self.connect()
@@ -160,7 +255,7 @@ class AttendanceDatabase:
         students = [dict(row) for row in cursor.fetchall()]
         self.conn.close()
         return students
-    
+
     def get_student(self, student_id):
         """Get student by ID"""
         cursor = self.connect()
@@ -168,7 +263,20 @@ class AttendanceDatabase:
         row = cursor.fetchone()
         self.conn.close()
         return dict(row) if row else None
-    
+
+    def get_student_attendance_records(self, student_id):
+        """Get attendance records for a student"""
+        cursor = self.connect()
+        cursor.execute('''
+            SELECT date, time, status, check_type, late_minutes, notes
+            FROM attendance
+            WHERE student_id = ?
+            ORDER BY date DESC, time DESC
+        ''', (student_id,))
+        records = [dict(row) for row in cursor.fetchall()]
+        self.conn.close()
+        return records
+
     def update_student(self, student_id, data):
         """Update student information"""
         cursor = self.connect()
@@ -187,55 +295,51 @@ class AttendanceDatabase:
         except Exception as e:
             self.conn.close()
             return False, f"Error: {str(e)}"
-    
+
     def delete_student(self, student_id):
         """Delete a student"""
         cursor = self.connect()
         try:
-            # First delete attendance records
             cursor.execute("DELETE FROM attendance WHERE student_id=?", (student_id,))
-            # Then delete student
             cursor.execute("DELETE FROM students WHERE student_id=?", (student_id,))
             self.commit_close(cursor)
             return True, "Student deleted successfully"
         except Exception as e:
             self.conn.close()
             return False, f"Error: {str(e)}"
-    
+
     def mark_attendance(self, student_id, status="Present", check_type="Manual", late_minutes=0, notes=""):
         """Mark attendance for a student"""
         cursor = self.connect()
         try:
-            # Check if attendance already marked today
             today = datetime.date.today().isoformat()
             cursor.execute('''
                 SELECT id FROM attendance 
                 WHERE student_id=? AND date=?
             ''', (student_id, today))
-            
+
             if cursor.fetchone():
                 self.conn.close()
                 return False, "Attendance already marked for today"
-            
-            # Insert attendance record
+
             current_time = datetime.datetime.now().strftime("%H:%M:%S")
             cursor.execute('''
                 INSERT INTO attendance 
                 (student_id, date, time, status, check_type, late_minutes, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             ''', (student_id, today, current_time, status, check_type, late_minutes, notes))
-            
+
             self.commit_close(cursor)
             return True, "Attendance marked successfully"
         except Exception as e:
             self.conn.close()
             return False, f"Error: {str(e)}"
-    
+
     def get_today_attendance(self):
         """Get today's attendance records"""
         cursor = self.connect()
         today = datetime.date.today().isoformat()
-    
+
         cursor.execute('''
             SELECT 
                 a.time, a.student_id, s.name, a.status, a.check_type, 
@@ -245,8 +349,7 @@ class AttendanceDatabase:
             WHERE a.date = ?
             ORDER BY a.time DESC
         ''', (today,))
-    
-        # Convert to list of dictionaries
+
         columns = [description[0] for description in cursor.description]
         records = []
         for row in cursor.fetchall():
@@ -254,9 +357,10 @@ class AttendanceDatabase:
             for i, column in enumerate(columns):
                 record_dict[column] = row[i]
             records.append(record_dict)
-    
+
         self.conn.close()
         return records
+
     
     def get_attendance_by_date(self, date):
         """Get attendance records for a specific date"""
